@@ -1,7 +1,7 @@
 import { readFile } from "node:fs/promises";
 import * as z from "zod";
 
-const ingredientLine = z.object({
+export const ingredientLine = z.object({
   quantity: z.number().positive().nullable(),
   unit: z.string().nullable(),
   item: z.string().min(1),
@@ -11,7 +11,7 @@ const ingredientLine = z.object({
   optional: z.boolean().default(false),
 });
 
-const recipe = z.object({
+export const recipe = z.object({
   id: z.string().min(1),
   title: z.string().min(1),
   description: z.string().nullable().default(null),

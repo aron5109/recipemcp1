@@ -1,0 +1,36 @@
+<!doctype html>
+<html lang="is">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Tengjast uppskriftum</title>
+    <link rel="stylesheet" href="/consent.css" />
+    <script src="/generated/config.js" defer></script>
+    <script src="/generated/supabase.js" defer></script>
+    <script src="/consent.js" defer></script>
+  </head>
+  <body>
+    <main>
+      <h1>Tengjast uppskriftum</h1>
+      <p id="status" role="status">Augnablik…</p>
+
+      <section id="sign-in" hidden>
+        <p>Skráðu þig inn til að leita í uppskriftum og senda inn þínar eigin.</p>
+        <button id="google" type="button">Halda áfram með Google</button>
+        <form id="email-form">
+          <label for="email">Netfang</label>
+          <input id="email" type="email" autocomplete="email" required />
+          <button type="submit" class="secondary">Fá innskráningarhlekk í tölvupósti</button>
+        </form>
+      </section>
+
+      <section id="consent" hidden>
+        <p><strong id="client"></strong> biður um aðgang í nafni <span id="user"></span>.</p>
+        <p>Forritið getur leitað í uppskriftum og sent inn eða eytt uppskriftum fyrir þig.</p>
+        <p>Þú ferð næst á <strong id="destination"></strong>. Leyfðu aðeins aðgang ef þú varst að tengja þetta forrit.</p>
+        <button id="approve" type="button">Leyfa aðgang</button>
+        <button id="deny" type="button" class="secondary">Hafna</button>
+      </section>
+    </main>
+  </body>
+</html>

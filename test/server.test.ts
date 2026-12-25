@@ -30,10 +30,13 @@ async function call(name: string, args: Record<string, unknown>, on = client) {
   return { isError: result.isError ?? false, data: JSON.parse((content as { text: string }).text) };
 }
 
-test("only submitting a recipe writes", async () => {
+test("only submitting and deleting write", async () => {
   const { tools } = await client.listTools();
-  assert.equal(tools.length, 5);
-  assert.deepEqual(tools.filter((t) => !t.annotations?.readOnlyHint).map((t) => t.name), ["submit_community_recipe"]);
+  assert.equal(tools.length, 6);
+  assert.deepEqual(tools.filter((t) => !t.annotations?.readOnlyHint).map((t) => t.name).sort(), [
+    "delete_community_recipe",
+    "submit_community_recipe",
+  ]);
 });
 
 test("search, read scaled, then shop", async () => {
@@ -77,6 +80,8 @@ test("a submitted recipe is found by another client and claims no allergen facts
     assert.equal(recipe.data.collection, "community");
     assert.equal(recipe.data.ingredients[0].quantity, 1);
     assert.equal(recipe.data.method[1].text, "Steikja.");
+    assert.equal((await call("delete_community_recipe", { id: data.id })).isError, false);
+    assert.equal((await call("get_recipe", { id: data.id }, other)).isError, true);
   } finally {
     await other.close();
   }

@@ -20,10 +20,10 @@ export function createServer(catalogue: Recipe[], community: CommunityStore): Mc
   const catalogueIds = new Set(catalogue.map((recipe) => recipe.id));
   const collectionOf = (recipe: Recipe) => (catalogueIds.has(recipe.id) ? "catalogue" : "community");
   // Read on every call, so a recipe sent in by someone else shows up at once.
-  const allRecipes = () => [...catalogue, ...community.list()];
+  const allRecipes = async () => [...catalogue, ...(await community.list())];
 
-  const select = (requested: z.infer<typeof selection>) => {
-    const byId = new Map(allRecipes().map((recipe) => [recipe.id, recipe]));
+  const select = async (requested: z.infer<typeof selection>) => {
+    const byId = new Map((await allRecipes()).map((recipe) => [recipe.id, recipe]));
     const missing = requested.filter(({ id }) => !byId.has(id)).map(({ id }) => id);
     const chosen = requested.flatMap(({ id, portions }) => {
       const recipe = byId.get(id);
@@ -66,7 +66,7 @@ export function createServer(catalogue: Recipe[], community: CommunityStore): Mc
       annotations: readOnly,
     },
     async ({ limit, collection, ...filters }) => {
-      const matches = searchRecipes(allRecipes(), filters).filter(
+      const matches = searchRecipes(await allRecipes(), filters).filter(
         (recipe) => !collection || collectionOf(recipe) === collection,
       );
       return json({
@@ -96,7 +96,7 @@ export function createServer(catalogue: Recipe[], community: CommunityStore): Mc
       annotations: readOnly,
     },
     async ({ id, portions }) => {
-      const recipe = allRecipes().find((candidate) => candidate.id === id);
+      const recipe = (await allRecipes()).find((candidate) => candidate.id === id);
       if (!recipe) return notFound([id]);
       const { ingredientLines, baseServings, ...details } = recipe;
       const scaled = scaleIngredients(recipe, portions);
@@ -122,7 +122,7 @@ export function createServer(catalogue: Recipe[], community: CommunityStore): Mc
       annotations: readOnly,
     },
     async ({ recipes }) => {
-      const { missing, summary, items } = select(recipes);
+      const { missing, summary, items } = await select(recipes);
       return missing.length > 0 ? notFound(missing) : json({ recipes: summary, items: items.map(roundLine) });
     },
   );
@@ -151,7 +151,7 @@ export function createServer(catalogue: Recipe[], community: CommunityStore): Mc
       annotations: readOnly,
     },
     async ({ recipes, pantry }) => {
-      const { missing, summary, items } = select(recipes);
+      const { missing, summary, items } = await select(recipes);
       if (missing.length > 0) return notFound(missing);
       const result = comparePantry(items, pantry);
       return json({
@@ -179,9 +179,25 @@ export function createServer(catalogue: Recipe[], community: CommunityStore): Mc
       annotations: { readOnlyHint: false, destructiveHint: false, idempotentHint: false, openWorldHint: false },
     },
     async (recipe) => {
-      const saved = community.add(recipe);
-      return json({ id: saved.id, title: saved.title, collection: "community" });
+      const id = await community.add(recipe);
+      return json({ id, title: recipe.title, collection: "community" });
     },
+  );
+
+  server.registerTool(
+    "delete_community_recipe",
+    {
+      title: "Delete community recipe",
+      description:
+        "Permanently delete a community recipe that the user submitted. Other people's recipes cannot be deleted. " +
+        "Confirm with the user first.",
+      inputSchema: z.object({ id: z.string() }),
+      annotations: { readOnlyHint: false, destructiveHint: true, idempotentHint: true, openWorldHint: false },
+    },
+    async ({ id }) =>
+      (await community.remove(id))
+        ? json({ deleted: id })
+        : { ...json(`The user has no community recipe with id: ${id}`), isError: true },
   );
 
   return server;

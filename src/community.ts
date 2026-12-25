@@ -1,7 +1,5 @@
-import { randomUUID } from "node:crypto";
-import { DatabaseSync } from "node:sqlite";
 import * as z from "zod";
-import { parseCatalogue, type Recipe } from "./catalogue.ts";
+import { ingredientLine, recipe, type Recipe } from "./catalogue.ts";
 
 const text = (max: number) => z.string().trim().min(1).max(max);
 const minutes = z.number().int().min(0).max(10_000);
@@ -19,13 +17,12 @@ export const submission = z.object({
   baseServings: z.number().int().min(1).max(100).describe("Portions the quantities are written for"),
   ingredientLines: z
     .array(
-      z.object({
+      ingredientLine.extend({
         quantity: z.number().positive().max(1_000_000).nullable().describe("null when there is no amount"),
         unit: text(20).nullable().describe("For example g, ml, tbsp; null for whole pieces"),
         item: text(120).describe("Ingredient name only; put preparation in note"),
         note: text(200).nullable().default(null),
         scalable: z.boolean().default(true).describe("false for amounts that stay the same for any number of portions"),
-        optional: z.boolean().default(false),
       }),
     )
     .min(1)
@@ -35,30 +32,41 @@ export const submission = z.object({
 
 export type Submission = z.infer<typeof submission>;
 
+const stored = recipe.omit({ id: true, sourceUrl: true, dietaryFlags: true, allergenAssessments: true });
+
+/** The part of a submission that is saved; the store adds the id. */
+export function toStored({ author, method, ...rest }: Submission): z.infer<typeof stored> {
+  return stored.parse({
+    ...rest,
+    sourceName: author ?? null,
+    method: method.map((step, index) => ({ step: index + 1, text: step })),
+  });
+}
+
+const prefix = "community-";
+
+/**
+ * Reads a saved row. A signed-in user can write to the database without going
+ * through this server, so a malformed row is skipped and any allergen or
+ * dietary claim in it is dropped.
+ */
+export function fromStored(id: string, value: unknown): Recipe[] {
+  const result = stored.safeParse(value);
+  return result.success ? [recipe.parse({ ...result.data, id: prefix + id })] : [];
+}
+
+/** The database id inside a recipe id, or null when it is not a community recipe. */
+export function storedId(recipeId: string): string | null {
+  const id = recipeId.startsWith(prefix) ? recipeId.slice(prefix.length) : "";
+  return z.uuid().safeParse(id).success ? id : null;
+}
+
 export interface CommunityStore {
-  list(): Recipe[];
-  add(recipe: Submission): Recipe;
+  list(): Promise<Recipe[]>;
+  /** Returns the id of the saved recipe. */
+  add(recipe: Submission): Promise<string>;
+  /** Removes one of the user's own recipes. False when there is none with that id. */
+  remove(recipeId: string): Promise<boolean>;
 }
 
-export function openCommunityStore(path: string): CommunityStore {
-  const db = new DatabaseSync(path);
-  // Several clients may each run their own server process on the same file.
-  db.exec("PRAGMA busy_timeout = 5000");
-  db.exec(`CREATE TABLE IF NOT EXISTS community_recipes (
-    id TEXT PRIMARY KEY, created_at TEXT NOT NULL, recipe TEXT NOT NULL
-  ) STRICT`);
-  const select = db.prepare("SELECT recipe FROM community_recipes ORDER BY created_at DESC, rowid DESC");
-  const insert = db.prepare("INSERT INTO community_recipes (id, created_at, recipe) VALUES (?, ?, ?)");
-
-  return {
-    list: () => parseCatalogue(select.all().map((row) => JSON.parse(String(row.recipe)))),
-    add({ author, method, ...rest }) {
-      const id = `community-${randomUUID()}`;
-      const [recipe] = parseCatalogue([
-        { ...rest, id, sourceName: author ?? null, method: method.map((step, index) => ({ step: index + 1, text: step })) },
-      ]);
-      insert.run(id, new Date().toISOString(), JSON.stringify(recipe));
-      return recipe;
-    },
-  };
-}
+export const communityId = (id: string) => prefix + id;
