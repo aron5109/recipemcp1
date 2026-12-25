@@ -158,10 +158,18 @@ test("users cannot see senders, forge fields, edit rows or read hidden recipes",
   assert.deepEqual(await asUser(anna, "select id from community_recipes"), []);
 });
 
-test("the daily limit is explained to the user", async () => {
+test("the daily limit is explained, and deleting recipes does not reset it", async () => {
+  await db.exec("delete from community_submissions");
   const call = await connect(anna);
-  for (let i = 0; i < 20; i++) assert.equal((await call("submit_community_recipe", pancakes)).isError, false);
+  for (let i = 0; i < 20; i++) {
+    const { data } = await call("submit_community_recipe", pancakes);
+    assert.equal((await call("delete_community_recipe", { id: data.id })).isError, false);
+  }
   const refused = await call("submit_community_recipe", pancakes);
   assert.equal(refused.isError, true);
   assert.match(refused.message, /daily limit/);
+  await assert.rejects(asUser(anna, "delete from community_submissions"), /permission denied/);
+
+  await db.exec("update community_submissions set created_at = now() - interval '25 hours'");
+  assert.equal((await call("submit_community_recipe", pancakes)).isError, false);
 });
