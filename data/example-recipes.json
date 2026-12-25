@@ -1,0 +1,37 @@
+[
+  {
+    "id": "example-lentil-soup",
+    "title": "Lentil soup (example)",
+    "description": "Sample data for trying out the server.",
+    "category": "dinner",
+    "tags": ["soup"],
+    "preparationMinutes": 10,
+    "cookingMinutes": 25,
+    "baseServings": 4,
+    "ingredientLines": [
+      { "quantity": 300, "unit": "g", "item": "red lentils" },
+      { "quantity": 1, "unit": "l", "item": "water" },
+      { "quantity": 2, "unit": null, "item": "carrots" },
+      { "quantity": null, "unit": null, "item": "salt", "note": "to taste", "scalable": false }
+    ],
+    "method": [
+      { "step": 1, "text": "Slice the carrots and put everything in a pot." },
+      { "step": 2, "text": "Simmer for 25 minutes, until the lentils are soft." }
+    ]
+  },
+  {
+    "id": "example-carrot-salad",
+    "title": "Carrot salad (example)",
+    "description": "Sample data for trying out the server.",
+    "category": "lunch",
+    "tags": ["salad"],
+    "totalMinutes": 10,
+    "baseServings": 2,
+    "ingredientLines": [
+      { "quantity": 3, "unit": null, "item": "carrots" },
+      { "quantity": 1, "unit": "tbsp", "item": "lemon juice" },
+      { "quantity": null, "unit": null, "item": "salt", "note": "to taste", "scalable": false }
+    ],
+    "method": [{ "step": 1, "text": "Grate the carrots and toss with the lemon juice and salt." }]
+  }
+]
